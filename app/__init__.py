@@ -1,0 +1,2 @@
+"""ATS-friendly application package."""
+

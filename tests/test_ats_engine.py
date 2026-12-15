@@ -1,0 +1,83 @@
+from app.ats_engine import analyze_resume
+
+
+RESUME = """
+Jane Doe
+jane@example.com | +1 555 123 4567
+
+Professional Summary
+Backend engineer with 6 years of Python and SQL experience.
+
+Experience
+Built APIs and automated data pipelines, reducing processing time by 40%.
+
+Skills
+Python, SQL, AWS, REST APIs, Docker
+
+Education
+BSc Computer Science
+"""
+
+JD = """
+We need a backend engineer with 5+ years of Python, SQL, and AWS experience.
+Build REST APIs and data pipelines. Experience with Docker is preferred.
+"""
+
+
+def test_analysis_returns_explainable_scores():
+    result = analyze_resume(RESUME, JD)
+
+    assert 0 <= result.overall_score <= 100
+    assert result.breakdown.keyword_match > 70
+    assert result.breakdown.experience_match == 100
+    assert any(item.term == "python" for item in result.matched_keywords)
+
+
+def test_missing_terms_are_flagged_without_being_added_as_facts():
+    result = analyze_resume(RESUME, "Senior Kubernetes platform engineer with Terraform")
+
+    assert result.missing_keywords
+    assert "VERIFY BEFORE ADDING" in result.tailored_resume
+    assert "Kubernetes" not in result.tailored_resume
+
+
+def test_keyword_extraction_ignores_generic_jd_words():
+    result = analyze_resume(
+        RESUME,
+        "We are looking for a collaborative team member with Python, SQL, and AWS experience.",
+    )
+
+    terms = [item.term for item in result.matched_keywords + result.missing_keywords]
+    assert terms == ["python", "sql", "aws"] or set(terms) == {"python", "sql", "aws"}
+    assert "team" not in terms
+    assert "experience" not in terms
+
+
+def test_quality_dashboard_data_is_returned():
+    result = analyze_resume(RESUME, JD, "candidate.pdf")
+
+    assert result.quality.analyzed_file == "candidate.pdf"
+    assert result.quality.strengths
+    assert result.quality.words_per_page > 0
+
+
+def test_quality_check_reports_detectable_spelling_and_repetition():
+    resume = RESUME + "\nI recieve recieve feedback and collaborate with the the team."
+    result = analyze_resume(resume, JD)
+
+    grammar = next(
+        insight
+        for insight in result.quality.improvements
+        if insight.title == "Fix spelling & grammar mistakes"
+    )
+    assert "recieve" in grammar.items
+    assert "the the" in grammar.items
+
+
+def test_empty_inputs_are_rejected():
+    try:
+        analyze_resume("", JD)
+        assert False, "Expected ValueError"
+    except ValueError as exc:
+        assert "Resume text is empty" in str(exc)
+

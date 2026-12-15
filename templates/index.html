@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ATS-Friendly</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">Local, private, rule-based analysis</p>
+      <h1>Make your resume match the job—without inventing experience.</h1>
+      <p>Upload a PDF or DOCX resume, paste the job description, and receive a clear ATS score plus truthful tailoring guidance.</p>
+    </header>
+
+    <section class="panel">
+      <form id="analysis-form">
+        <label for="job-description">Job description</label>
+        <textarea id="job-description" name="job_description" rows="10" required minlength="20" placeholder="Paste the full job description..."></textarea>
+
+        <label for="resume">Resume (PDF or DOCX, max 5 MB)</label>
+        <input id="resume" name="resume" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required>
+
+        <button type="submit">Analyze my resume</button>
+        <p id="status" role="status"></p>
+      </form>
+    </section>
+
+    <section id="results" hidden>
+      <section class="quality-hero">
+        <div class="score-ring" id="score-ring">
+          <span id="score">0</span><small>/100</small>
+        </div>
+        <div>
+          <p class="eyebrow">Resume quality</p>
+          <h2 id="quality-label">Excellent</h2>
+          <p id="quality-message"></p>
+          <div class="quality-scale" aria-label="Resume quality scale">
+            <span>Low</span><span>Medium</span><span>High</span><span>Excellent</span>
+          </div>
+        </div>
+      </section>
+
+      <p class="file-name">Analysed resume: <strong id="analyzed-file"></strong></p>
+      <button id="analyze-another" type="button" class="secondary">Analyse another resume</button>
+
+      <div class="grid">
+        <article>
+          <h3>Keyword and score match</h3>
+          <div id="breakdown"></div>
+        </article>
+        <article>
+          <h3>What you did well</h3>
+          <ul id="strengths" class="check-list"></ul>
+        </article>
+      </div>
+
+      <div class="grid">
+        <article>
+          <h3>Matched JD keywords</h3>
+          <div id="matched" class="chips"></div>
+        </article>
+        <article>
+          <h3>Important missing keywords</h3>
+          <div id="missing" class="chips"></div>
+        </article>
+      </div>
+
+      <section>
+        <div class="section-heading">
+          <p class="eyebrow">Resume review</p>
+          <h2>What you can improve</h2>
+        </div>
+        <div id="improvements" class="improvement-list"></div>
+      </section>
+
+      <article>
+        <h3>Targeted recommendations</h3>
+        <ul id="recommendations"></ul>
+      </article>
+
+      <article>
+        <div class="heading-row">
+          <h3>Tailored draft</h3>
+          <button id="copy-draft" type="button">Copy draft</button>
+        </div>
+        <p class="hint">The draft preserves your original text and only promotes keywords already present. Review every suggestion before using it.</p>
+        <pre id="draft"></pre>
+      </article>
+    </section>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
+

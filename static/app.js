@@ -114,6 +114,35 @@ document.querySelector("#copy-draft").addEventListener("click", async () => {
   setTimeout(() => { button.textContent = "Copy draft"; }, 1500);
 });
 
+document.querySelector("#download-pdf").addEventListener("click", async () => {
+  const button = document.querySelector("#download-pdf");
+  button.disabled = true;
+  button.textContent = "Preparing...";
+  status.textContent = "";
+  try {
+    const response = await fetch("/api/tailored-pdf", {
+      method: "POST",
+      body: new FormData(form),
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.detail || "PDF generation failed.");
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${document.querySelector("#resume").files[0].name.replace(/\.[^.]+$/, "")}-tailored.pdf`;
+    link.click();
+    URL.revokeObjectURL(url);
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Download PDF";
+  }
+});
+
 document.querySelector("#analyze-another").addEventListener("click", () => {
   form.reset();
   results.hidden = true;

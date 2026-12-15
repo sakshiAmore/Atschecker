@@ -58,9 +58,21 @@ SECTION_PATTERN = re.compile(
     r"work experience|employment|education|skills|technical skills|"
     r"projects|certifications|achievements)\s*:?\s*$"
 )
+ALL_SECTION_PATTERN = re.compile(
+    r"(?im)^\s*(summary|professional summary|profile|objective|experience|"
+    r"work experience|employment|education|skills|technical skills|"
+    r"projects|certifications|achievements|hobbies|interests|languages|"
+    r"awards|volunteer experience|publications|references)\s*:?\s*$"
+)
 EMAIL_PATTERN = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
 PHONE_PATTERN = re.compile(r"\b(?:\+?\d[\d\s().-]{7,}\d)\b")
 URL_PATTERN = re.compile(r"https?://\S+|www\.\S+", re.I)
+LOCATION_PATTERN = re.compile(
+    r"\b(?:mumbai|navi mumbai|pune|bangalore|bengaluru|delhi|new delhi|"
+    r"hyderabad|chennai|kolkata|ahmedabad|surat|thane|nagpur|indore|"
+    r"noida|gurgaon|gurugram)\b",
+    re.I,
+)
 
 
 @dataclass(frozen=True)
@@ -299,25 +311,88 @@ def _quality_insights(
 def _build_tailored_resume(
     resume_text: str,
     matched: list[KeywordResult],
-    missing: list[KeywordResult],
+    jd_text: str,
 ) -> str:
+    normalized = normalize_text(resume_text)
     lines = [line.strip() for line in resume_text.splitlines() if line.strip()]
     if not lines:
         return ""
 
-    matched_terms = [item.term for item in matched[:12]]
-    missing_terms = [item.term for item in missing[:8]]
-    target_skills = ", ".join(matched_terms)
-    draft = "\n".join(lines)
-    if target_skills:
-        draft += f"\n\nTARGETED SKILLS\n{target_skills}"
-    if missing_terms:
-        draft += (
-            "\n\nVERIFY BEFORE ADDING\n"
-            "Add these only if they are truthful and supported by your experience: "
-            + ", ".join(missing_terms)
+    section_matches = list(SECTION_PATTERN.finditer(resume_text))
+    all_section_matches = list(ALL_SECTION_PATTERN.finditer(resume_text))
+    sections: dict[str, list[str]] = {}
+    for index, match in enumerate(all_section_matches):
+        section_name = match.group(1).lower()
+        start = match.end()
+        end = (
+            all_section_matches[index + 1].start()
+            if index + 1 < len(all_section_matches)
+            else len(resume_text)
         )
-    return draft
+        sections[section_name] = [
+            line.strip()
+            for line in resume_text[start:end].splitlines()
+            if line.strip()
+        ]
+
+    header_lines = lines[:3]
+    if section_matches:
+        header_lines = [
+            line.strip()
+            for line in resume_text[:section_matches[0].start()].splitlines()
+            if line.strip()
+        ][:5]
+
+    matched_terms = [item.term for item in matched[:15]]
+    relevant_content = []
+    for section_name in ("experience", "work experience", "employment", "projects", "achievements"):
+        for line in sections.get(section_name, []):
+            line_normalized = normalize_text(line)
+            if (
+                any(term in line_normalized for term in matched_terms)
+                or re.search(r"\b(?:reduced|increased|improved|saved|grew|delivered|built|launched)\b", line_normalized)
+                or re.search(r"\b\d+(?:\.\d+)?%?\b", line)
+            ):
+                relevant_content.append(line)
+
+    summary = next(
+        (
+            line
+            for section_name in ("summary", "professional summary", "profile", "objective")
+            for line in sections.get(section_name, [])
+            if line
+        ),
+        "",
+    )
+
+    output = header_lines
+    if summary:
+        output += ["", "PROFESSIONAL SUMMARY", summary]
+    if matched_terms:
+        output += ["", "TARGETED SKILLS", ", ".join(matched_terms)]
+    if relevant_content:
+        output += ["", "RELEVANT EXPERIENCE & PROJECTS"]
+        output.extend(relevant_content[:10])
+
+    education = [
+        line
+        for section_name in ("education", "certifications")
+        for line in sections.get(section_name, [])
+    ]
+    if education:
+        output += ["", "EDUCATION & CERTIFICATIONS"]
+        output.extend(education[:6])
+
+    jd_location = normalize_text(jd_text)
+    resume_location = normalize_text("\n".join(header_lines))
+    target_is_mumbai = "mumbai" in jd_location
+    resume_is_mumbai = "mumbai" in resume_location or "navi mumbai" in resume_location
+    if target_is_mumbai and not resume_is_mumbai:
+        output += ["", "LOCATION", "Ready to relocate for this role/location."]
+
+    if not any(term in normalized for term in matched_terms):
+        output += ["", "TARGETED SKILLS", ", ".join(matched_terms)]
+    return "\n".join(output)
 
 
 def analyze_resume(
@@ -406,7 +481,7 @@ def analyze_resume(
         matched_keywords=matched,
         missing_keywords=missing,
         recommendations=recommendations,
-        tailored_resume=_build_tailored_resume(resume_text, matched, missing),
+        tailored_resume=_build_tailored_resume(resume_text, matched, jd_text),
         quality=ResumeQuality(
             label=quality_label,
             message=quality_message,

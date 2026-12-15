@@ -37,8 +37,36 @@ def test_missing_terms_are_flagged_without_being_added_as_facts():
     result = analyze_resume(RESUME, "Senior Kubernetes platform engineer with Terraform")
 
     assert result.missing_keywords
-    assert "VERIFY BEFORE ADDING" in result.tailored_resume
     assert "Kubernetes" not in result.tailored_resume
+
+
+def test_tailored_resume_keeps_only_relevant_content():
+    resume = RESUME + "\nHobbies\nPhotography and hiking"
+    result = analyze_resume(resume, JD)
+
+    assert "Photography" not in result.tailored_resume
+    assert "TARGETED SKILLS" in result.tailored_resume
+    assert "Built APIs" in result.tailored_resume
+
+
+def test_relocation_note_is_added_for_non_mumbai_candidate():
+    resume = "Jane Doe\nPune, India\njane@example.com\n\nSkills\nPython"
+    result = analyze_resume(
+        resume,
+        "Python developer. Location: Mumbai.",
+    )
+
+    assert "Ready to relocate for this role/location." in result.tailored_resume
+
+
+def test_relocation_note_is_not_added_for_mumbai_candidate():
+    resume = "Jane Doe\nNavi Mumbai, India\njane@example.com\n\nSkills\nPython"
+    result = analyze_resume(
+        resume,
+        "Python developer. Location: Mumbai.",
+    )
+
+    assert "Ready to relocate" not in result.tailored_resume
 
 
 def test_keyword_extraction_ignores_generic_jd_words():

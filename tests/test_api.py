@@ -42,3 +42,29 @@ def test_rejects_unsupported_file():
     assert response.status_code == 400
     assert "PDF or DOCX" in response.json()["detail"]
 
+
+def test_tailored_pdf_download():
+    document = Document()
+    document.add_paragraph("Jane Doe")
+    document.add_paragraph("Pune")
+    document.add_paragraph("Skills")
+    document.add_paragraph("Python")
+    buffer = BytesIO()
+    document.save(buffer)
+
+    response = client.post(
+        "/api/tailored-pdf",
+        data={"job_description": "Python developer. Location: Mumbai."},
+        files={
+            "resume": (
+                "resume.docx",
+                buffer.getvalue(),
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.content.startswith(b"%PDF")
+

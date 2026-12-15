@@ -3,12 +3,13 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app.ats_engine import analyze_resume
 from app.parsers import extract_document_text
+from app.pdf_generator import create_tailored_pdf
 from app.schemas import AnalysisResult
 
 
@@ -40,6 +41,30 @@ async def analyze(
             data,
         )
         return analyze_resume(resume_text, job_description, resume.filename or "Uploaded resume")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/tailored-pdf")
+async def tailored_pdf(
+    job_description: str = Form(..., min_length=20),
+    resume: UploadFile = File(...),
+) -> Response:
+    data = await resume.read()
+    try:
+        resume_text = extract_document_text(
+            resume.filename or "",
+            resume.content_type or "",
+            data,
+        )
+        result = analyze_resume(resume_text, job_description, resume.filename or "Uploaded resume")
+        pdf = create_tailored_pdf(result.tailored_resume)
+        filename = (resume.filename or "resume").rsplit(".", 1)[0] + "-tailored.pdf"
+        return Response(
+            content=pdf,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

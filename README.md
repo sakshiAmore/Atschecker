@@ -8,7 +8,7 @@ A local-first ATS resume scorer and rule-based tailoring assistant. It compares 
 - Explainable scoring across keywords, skills, experience, and formatting
 - Missing keyword and ATS-quality recommendations
 - A tailored draft that only promotes keywords already in the resume
-- A concise tailored resume that removes unrelated sections
+- Updates the existing resume without removing its sections or content
 - A downloadable, locally generated tailored PDF
 - One-page PDF output with compact, role-relevant content
 - A relocation statement for Mumbai/Navi Mumbai roles when the resume location is elsewhere
@@ -27,7 +27,8 @@ python -m uvicorn app.main:app --reload
 Open `http://127.0.0.1:8000`.
 
 After analysis, use **Download PDF** to create a role-focused resume. The PDF
-contains only relevant experience, matched skills, education, and certifications.
+preserves the original resume structure and content, with existing skills reordered
+for the target role.
 It does not add unverified keywords or a "verify before adding" section.
 It adds `Ready to relocate for this role/location.` only when the job description
 targets Mumbai or Navi Mumbai and the resume does not indicate a local location.

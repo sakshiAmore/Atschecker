@@ -6,16 +6,15 @@ from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+from reportlab.platypus import Paragraph, SimpleDocTemplate
 from pypdf import PdfReader
 
 
 def create_tailored_pdf(text: str) -> bytes:
     lines = [line.strip() for line in text.splitlines() if line.strip()]
-    lines = lines[:45]
     styles = getSampleStyleSheet()
 
-    for font_size, leading in ((9.2, 11.2), (8.6, 10.4), (8.0, 9.6), (7.5, 9.0)):
+    for font_size, leading in ((8.8, 10.6), (8.2, 9.8), (7.6, 9.0), (7.0, 8.2), (6.5, 7.6)):
         buffer = BytesIO()
         document = SimpleDocTemplate(
             buffer,

@@ -313,93 +313,60 @@ def _build_tailored_resume(
     matched: list[KeywordResult],
     jd_text: str,
 ) -> str:
-    normalized = normalize_text(resume_text)
     lines = [line.strip() for line in resume_text.splitlines() if line.strip()]
     if not lines:
         return ""
 
-    section_matches = list(SECTION_PATTERN.finditer(resume_text))
-    all_section_matches = list(ALL_SECTION_PATTERN.finditer(resume_text))
-    sections: dict[str, list[str]] = {}
-    for index, match in enumerate(all_section_matches):
-        section_name = match.group(1).lower()
-        start = match.end()
-        end = (
-            all_section_matches[index + 1].start()
-            if index + 1 < len(all_section_matches)
-            else len(resume_text)
-        )
-        sections[section_name] = [
-            line.strip()
-            for line in resume_text[start:end].splitlines()
-            if line.strip()
-        ]
-
-    header_lines = lines[:3]
-    if section_matches:
-        header_lines = [
-            line.strip()
-            for line in resume_text[:section_matches[0].start()].splitlines()
-            if line.strip()
-        ][:5]
-
     matched_terms = [item.term for item in matched[:12]]
-    relevant_content = []
-    for section_name in ("experience", "work experience", "employment", "projects", "achievements"):
-        for line in sections.get(section_name, []):
-            line_normalized = normalize_text(line)
-            if (
-                any(term in line_normalized for term in matched_terms)
-                or re.search(r"\b(?:reduced|increased|improved|saved|grew|delivered|built|launched)\b", line_normalized)
-                or re.search(r"\b\d+(?:\.\d+)?%?\b", line)
-            ):
-                relevant_content.append(line)
+    output = list(lines)
 
-    summary = next(
-        (
-            line
-            for section_name in ("summary", "professional summary", "profile", "objective")
-            for line in sections.get(section_name, [])
-            if line
-        ),
-        "",
-    )
-
-    original_skills = [
-        line
-        for section_name in ("skills", "technical skills")
-        for line in sections.get(section_name, [])
+    heading_indexes = [
+        index
+        for index, line in enumerate(output)
+        if SECTION_PATTERN.fullmatch(line)
     ]
-    matched_skills = [
-        term
-        for term in matched_terms
-        if any(term in normalize_text(line) for line in original_skills)
+    skill_indexes = [
+        index
+        for index in heading_indexes
+        if normalize_text(output[index]) in {"skills", "technical skills"}
     ]
+    rank = {term: index for index, term in enumerate(matched_terms)}
 
-    output = header_lines
-    if summary:
-        output += ["", "PROFESSIONAL SUMMARY", summary]
-    if matched_skills:
-        output += ["", "SKILLS", ", ".join(matched_skills)]
-    if relevant_content:
-        output += ["", "RELEVANT EXPERIENCE & PROJECTS"]
-        output.extend(relevant_content[:8])
-
-    education = [
-        line
-        for section_name in ("education", "certifications")
-        for line in sections.get(section_name, [])
-    ]
-    if education:
-        output += ["", "EDUCATION & CERTIFICATIONS"]
-        output.extend(education[:4])
+    for skill_index in skill_indexes:
+        next_heading = next(
+            (index for index in heading_indexes if index > skill_index),
+            len(output),
+        )
+        for index in range(skill_index + 1, next_heading):
+            line = output[index]
+            if "," not in line and ";" not in line and "|" not in line:
+                continue
+            separator = "," if "," in line else ";" if ";" in line else "|"
+            parts = [part.strip() for part in line.split(separator) if part.strip()]
+            indexed_parts = list(enumerate(parts))
+            indexed_parts.sort(
+                key=lambda indexed_part: (
+                    next(
+                        (
+                            rank[term]
+                            for term in matched_terms
+                            if term in normalize_text(indexed_part[1])
+                        ),
+                        len(rank),
+                    ),
+                    indexed_part[0],
+                )
+            )
+            parts = [part for _, part in indexed_parts]
+            output[index] = f" {separator} ".join(parts)
 
     jd_location = normalize_text(jd_text)
-    resume_location = normalize_text("\n".join(header_lines))
+    resume_location = normalize_text("\n".join(output))
     target_is_mumbai = "mumbai" in jd_location
     resume_is_mumbai = "mumbai" in resume_location or "navi mumbai" in resume_location
     if target_is_mumbai and not resume_is_mumbai:
-        output += ["", "LOCATION", "Ready to relocate for this role/location."]
+        header_end = heading_indexes[0] if heading_indexes else min(5, len(output))
+        output.insert(header_end, "Ready to relocate for this role/location.")
 
     return "\n".join(output)
 

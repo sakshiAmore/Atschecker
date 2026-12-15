@@ -40,14 +40,26 @@ def test_missing_terms_are_flagged_without_being_added_as_facts():
     assert "Kubernetes" not in result.tailored_resume
 
 
-def test_tailored_resume_keeps_only_relevant_content():
+def test_tailored_resume_updates_existing_resume_without_removing_content():
     resume = RESUME + "\nHobbies\nPhotography and hiking"
     result = analyze_resume(resume, JD)
 
-    assert "Photography" not in result.tailored_resume
-    assert "SKILLS" in result.tailored_resume
+    assert "Photography and hiking" in result.tailored_resume
+    assert "Hobbies" in result.tailored_resume
+    assert "Professional Summary" in result.tailored_resume
     assert "Built APIs" in result.tailored_resume
     assert "VERIFY BEFORE ADDING" not in result.tailored_resume
+
+
+def test_existing_skills_are_reordered_for_the_job_description():
+    result = analyze_resume(RESUME, JD)
+
+    skills_line = next(
+        line
+        for line in result.tailored_resume.splitlines()
+        if "AWS" in line and "Python" in line and "SQL" in line
+    )
+    assert skills_line.index("AWS") < skills_line.index("Python")
 
 
 def test_relocation_note_is_added_for_non_mumbai_candidate():

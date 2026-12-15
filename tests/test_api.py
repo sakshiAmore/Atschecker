@@ -100,3 +100,30 @@ def test_long_tailored_pdf_stays_on_one_page():
     assert response.status_code == 200
     assert len(PdfReader(BytesIO(response.content)).pages) == 1
 
+
+def test_pdf_keeps_existing_resume_content():
+    document = Document()
+    document.add_paragraph("Jane Doe")
+    document.add_paragraph("Professional Summary")
+    document.add_paragraph("Python developer")
+    document.add_paragraph("Hobbies")
+    document.add_paragraph("Photography and hiking")
+    buffer = BytesIO()
+    document.save(buffer)
+
+    response = client.post(
+        "/api/tailored-pdf",
+        data={"job_description": "Python developer with production experience."},
+        files={
+            "resume": (
+                "resume.docx",
+                buffer.getvalue(),
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+        },
+    )
+
+    assert response.status_code == 200
+    extracted = "\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(response.content)).pages)
+    assert "Photography and hiking" in extracted
+

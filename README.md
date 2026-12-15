@@ -43,4 +43,3 @@ selection is limited to relevant technical and professional skills rather than
 all words in the job description.
 
 The engine uses deterministic text normalization and term extraction. It does not claim to reproduce any employer's proprietary ATS algorithm. Its recommendations are designed to help a candidate improve clarity and relevance, not fabricate qualifications.
-

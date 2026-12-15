@@ -133,7 +133,10 @@ document.querySelector("#download-pdf").addEventListener("click", async () => {
     const link = document.createElement("a");
     link.href = url;
     link.download = `${document.querySelector("#resume").files[0].name.replace(/\.[^.]+$/, "")}-tailored.pdf`;
+    link.style.display = "none";
+    document.body.append(link);
     link.click();
+    link.remove();
     URL.revokeObjectURL(url);
   } catch (error) {
     status.textContent = error.message;

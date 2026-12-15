@@ -45,8 +45,9 @@ def test_tailored_resume_keeps_only_relevant_content():
     result = analyze_resume(resume, JD)
 
     assert "Photography" not in result.tailored_resume
-    assert "TARGETED SKILLS" in result.tailored_resume
+    assert "SKILLS" in result.tailored_resume
     assert "Built APIs" in result.tailored_resume
+    assert "VERIFY BEFORE ADDING" not in result.tailored_resume
 
 
 def test_relocation_note_is_added_for_non_mumbai_candidate():

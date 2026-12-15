@@ -343,7 +343,7 @@ def _build_tailored_resume(
             if line.strip()
         ][:5]
 
-    matched_terms = [item.term for item in matched[:15]]
+    matched_terms = [item.term for item in matched[:12]]
     relevant_content = []
     for section_name in ("experience", "work experience", "employment", "projects", "achievements"):
         for line in sections.get(section_name, []):
@@ -365,14 +365,25 @@ def _build_tailored_resume(
         "",
     )
 
+    original_skills = [
+        line
+        for section_name in ("skills", "technical skills")
+        for line in sections.get(section_name, [])
+    ]
+    matched_skills = [
+        term
+        for term in matched_terms
+        if any(term in normalize_text(line) for line in original_skills)
+    ]
+
     output = header_lines
     if summary:
         output += ["", "PROFESSIONAL SUMMARY", summary]
-    if matched_terms:
-        output += ["", "TARGETED SKILLS", ", ".join(matched_terms)]
+    if matched_skills:
+        output += ["", "SKILLS", ", ".join(matched_skills)]
     if relevant_content:
         output += ["", "RELEVANT EXPERIENCE & PROJECTS"]
-        output.extend(relevant_content[:10])
+        output.extend(relevant_content[:8])
 
     education = [
         line
@@ -381,7 +392,7 @@ def _build_tailored_resume(
     ]
     if education:
         output += ["", "EDUCATION & CERTIFICATIONS"]
-        output.extend(education[:6])
+        output.extend(education[:4])
 
     jd_location = normalize_text(jd_text)
     resume_location = normalize_text("\n".join(header_lines))
@@ -390,8 +401,6 @@ def _build_tailored_resume(
     if target_is_mumbai and not resume_is_mumbai:
         output += ["", "LOCATION", "Ready to relocate for this role/location."]
 
-    if not any(term in normalized for term in matched_terms):
-        output += ["", "TARGETED SKILLS", ", ".join(matched_terms)]
     return "\n".join(output)
 
 

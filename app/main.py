@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
@@ -59,7 +60,8 @@ async def tailored_pdf(
         )
         result = analyze_resume(resume_text, job_description, resume.filename or "Uploaded resume")
         pdf = create_tailored_pdf(result.tailored_resume)
-        filename = (resume.filename or "resume").rsplit(".", 1)[0] + "-tailored.pdf"
+        filename = re.sub(r"[^A-Za-z0-9_-]+", "-", (resume.filename or "resume").rsplit(".", 1)[0])
+        filename = f"{filename}-tailored.pdf"
         return Response(
             content=pdf,
             media_type="application/pdf",

@@ -2,6 +2,7 @@ from io import BytesIO
 
 from docx import Document
 from fastapi.testclient import TestClient
+from pypdf import PdfReader
 
 from app.main import app
 
@@ -67,4 +68,35 @@ def test_tailored_pdf_download():
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/pdf"
     assert response.content.startswith(b"%PDF")
+    assert len(PdfReader(BytesIO(response.content)).pages) == 1
+
+
+def test_long_tailored_pdf_stays_on_one_page():
+    document = Document()
+    document.add_paragraph("Jane Doe")
+    document.add_paragraph("Skills")
+    document.add_paragraph("Python, SQL")
+    document.add_paragraph("Experience")
+    for index in range(40):
+        document.add_paragraph(
+            f"Built Python and SQL data pipeline {index + 1}, "
+            "improved processing speed and delivered measurable results."
+        )
+    buffer = BytesIO()
+    document.save(buffer)
+
+    response = client.post(
+        "/api/tailored-pdf",
+        data={"job_description": "Python developer with SQL experience."},
+        files={
+            "resume": (
+                "long-resume.docx",
+                buffer.getvalue(),
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+        },
+    )
+
+    assert response.status_code == 200
+    assert len(PdfReader(BytesIO(response.content)).pages) == 1
 

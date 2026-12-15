@@ -10,6 +10,7 @@ A local-first ATS resume scorer and rule-based tailoring assistant. It compares 
 - A tailored draft that only promotes keywords already in the resume
 - A concise tailored resume that removes unrelated sections
 - A downloadable, locally generated tailored PDF
+- One-page PDF output with compact, role-relevant content
 - A relocation statement for Mumbai/Navi Mumbai roles when the resume location is elsewhere
 - Explicit "verify before adding" guidance for missing terms
 - No external AI service, API key, or resume upload to a third party
@@ -27,6 +28,7 @@ Open `http://127.0.0.1:8000`.
 
 After analysis, use **Download PDF** to create a role-focused resume. The PDF
 contains only relevant experience, matched skills, education, and certifications.
+It does not add unverified keywords or a "verify before adding" section.
 It adds `Ready to relocate for this role/location.` only when the job description
 targets Mumbai or Navi Mumbai and the resume does not indicate a local location.
 

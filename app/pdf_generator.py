@@ -77,6 +77,25 @@ def _escape_pdf(text: str) -> str:
     )
 
 
+def _bold_pdf_numbers(text: str) -> str:
+    escaped = _escape_pdf(text)
+    return re.sub(
+        r"(?<![A-Za-z])(?:\d+(?:[.,]\d+)*(?:[KkMmBb]\+?|%|\+)?)?(?![A-Za-z])",
+        lambda match: f"<b>{match.group(0)}</b>",
+        escaped,
+        flags=re.I,
+    )
+
+
+def _split_entry_parts(line: str) -> tuple[str, str]:
+    parts = [part.strip() for part in line.split("|") if part.strip()]
+    if len(parts) < 2:
+        return line.strip(), ""
+    title = parts[0]
+    subtitle = " | ".join(parts[1:])
+    return title, subtitle
+
+
 def _split_resume(text: str) -> tuple[str, str, list[tuple[str, list[str]]]]:
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     if not lines:
@@ -184,9 +203,17 @@ def create_tailored_pdf(text: str) -> bytes:
         project_style = ParagraphStyle(
             "ResumeProject",
             parent=body_style,
-            fontName=PDF_FONT,
+            fontName=PDF_FONT_BOLD,
             textColor=INK,
             spaceBefore=6,
+            spaceAfter=2,
+        )
+        subtitle_style = ParagraphStyle(
+            "ResumeSubtitle",
+            parent=body_style,
+            fontName=PDF_FONT,
+            textColor=INK,
+            spaceBefore=0,
             spaceAfter=2,
         )
 
@@ -212,12 +239,19 @@ def create_tailored_pdf(text: str) -> bytes:
                 escaped = _escape_pdf(line)
                 if line.startswith(("•", "-", "*")):
                     escaped = escaped.lstrip("•-* ").strip()
-                    story.append(Paragraph(f"- {escaped}", bullet_style))
+                    story.append(Paragraph(f"- {_bold_pdf_numbers(escaped)}", bullet_style))
                     previous_was_entry = False
                 elif is_experience and DATE_RANGE_PATTERN.search(line):
                     if previous_was_entry:
                         story.append(Spacer(1, 2))
-                    story.append(Paragraph(f"<b>{escaped}</b>", entry_style))
+                    title, subtitle = _split_entry_parts(line)
+                    story.append(
+                        Paragraph(f"<b>{_escape_pdf(title)}</b>", entry_style)
+                    )
+                    if subtitle:
+                        story.append(
+                            Paragraph(_bold_pdf_numbers(subtitle), subtitle_style)
+                        )
                     previous_was_entry = True
                 elif is_projects and (
                     "|" in line
@@ -228,7 +262,14 @@ def create_tailored_pdf(text: str) -> bytes:
                         and body_lines[line_index + 1].startswith(("•", "-", "*"))
                     )
                 ):
-                    story.append(Paragraph(escaped, project_style))
+                    title, subtitle = _split_entry_parts(line)
+                    story.append(
+                        Paragraph(f"<b>{_escape_pdf(title)}</b>", project_style)
+                    )
+                    if subtitle:
+                        story.append(
+                            Paragraph(_bold_pdf_numbers(subtitle), subtitle_style)
+                        )
                     previous_was_entry = True
                 elif (is_experience or is_projects) and len(line) <= 180 and re.match(
                     r"^(built|developed|designed|implemented|created|managed|led|"
@@ -237,14 +278,21 @@ def create_tailored_pdf(text: str) -> bytes:
                     line,
                     re.I,
                 ):
-                    story.append(Paragraph(f"- {escaped}", bullet_style))
+                    story.append(Paragraph(f"- {_bold_pdf_numbers(escaped)}", bullet_style))
                     previous_was_entry = False
                 elif (
                     is_experience
                     and ENTRY_TITLE_PATTERN.search(line)
                     and len(line) <= 180
                 ):
-                    story.append(Paragraph(f"<b>{escaped}</b>", entry_style))
+                    title, subtitle = _split_entry_parts(line)
+                    story.append(
+                        Paragraph(f"<b>{_escape_pdf(title)}</b>", entry_style)
+                    )
+                    if subtitle:
+                        story.append(
+                            Paragraph(_bold_pdf_numbers(subtitle), subtitle_style)
+                        )
                     previous_was_entry = True
                 else:
                     story.append(Paragraph(escaped, body_style))
@@ -275,6 +323,16 @@ def latex_escape(text: str) -> str:
     for old, new in replacements:
         escaped = escaped.replace(old, new)
     return escaped
+
+
+def latex_bold_numbers(text: str) -> str:
+    escaped = latex_escape(text)
+    return re.sub(
+        r"(?<![A-Za-z])(?:\d+(?:[.,]\d+)*(?:[KkMmBb]\+?|%|\+)?)?(?![A-Za-z])",
+        lambda match: r"\textbf{" + match.group(0) + "}",
+        escaped,
+        flags=re.I,
+    )
 
 
 def create_tailored_latex(text: str) -> str:
@@ -324,12 +382,23 @@ def create_tailored_latex(text: str) -> str:
         if is_experience or is_projects:
             for line_index, line in enumerate(plain):
                 if DATE_RANGE_PATTERN.search(line):
-                    lines.append(r"\vspace{4pt}{\bfseries " + latex_escape(line) + "}")
+                    title, subtitle = _split_entry_parts(line)
+                    lines.append(r"\vspace{4pt}{\bfseries " + latex_escape(title) + "}")
+                    if subtitle:
+                        lines.append(r"\vspace{1pt}\n" + latex_bold_numbers(subtitle))
+                elif is_experience and "|" in line:
+                    title, subtitle = _split_entry_parts(line)
+                    lines.append(r"\vspace{4pt}{\bfseries " + latex_escape(title) + "}")
+                    if subtitle:
+                        lines.append(r"\vspace{1pt}\n" + latex_bold_numbers(subtitle))
                 elif is_projects and (
                     "|" in line
                     or re.search(r"\b(?:github|deployed|live|dashboard|model)\b", line, re.I)
                 ):
-                    lines.append(r"\vspace{5pt}{\bfseries " + latex_escape(line) + "}")
+                    title, subtitle = _split_entry_parts(line)
+                    lines.append(r"\vspace{5pt}{\bfseries " + latex_escape(title) + "}")
+                    if subtitle:
+                        lines.append(r"\vspace{1pt}\n" + latex_bold_numbers(subtitle))
                 elif len(line) <= 180 and re.match(
                     r"^(built|developed|designed|implemented|created|managed|led|"
                     r"automated|reduced|increased|improved|delivered|launched|"
@@ -337,7 +406,7 @@ def create_tailored_latex(text: str) -> str:
                     line,
                     re.I,
                 ):
-                    lines.append(r"\begin{itemize}\item " + latex_escape(line) + r"\end{itemize}")
+                    lines.append(r"\begin{itemize}\item " + latex_bold_numbers(line) + r"\end{itemize}")
                 else:
                     lines.append(latex_escape(line))
                 lines.append(r"\vspace{2pt}")
@@ -349,7 +418,7 @@ def create_tailored_latex(text: str) -> str:
             lines.append(r"\begin{itemize}")
             for line in explicit_bullets:
                 cleaned = re.sub(r"^[•*-]\s*", "", line).strip()
-                lines.append(r"\item " + latex_escape(cleaned))
+                lines.append(r"\item " + latex_bold_numbers(cleaned))
             lines.append(r"\end{itemize}")
 
     lines.append(r"\end{document}")

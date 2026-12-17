@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from pypdf import PdfReader
 
 from app.main import app
+from app.pdf_generator import _bold_pdf_numbers, _split_entry_parts, latex_bold_numbers
 
 
 client = TestClient(app)
@@ -226,4 +227,14 @@ def test_professional_experience_and_projects_are_separated():
     assert "Data Scientist Intern" in text
     assert "PROJECTS" in text
     assert "Customer Churn Analysis" in text
+
+
+def test_resume_entry_formatting_helpers():
+    title, subtitle = _split_entry_parts(
+        "Data Analyst Intern | Unilied Mentor | May 2024 - Jul 2024"
+    )
+    assert title == "Data Analyst Intern"
+    assert subtitle == "Unilied Mentor | May 2024 - Jul 2024"
+    assert "<b>100K+</b>" in _bold_pdf_numbers("Analyzed 100K+ records")
+    assert r"\textbf{2024}" in latex_bold_numbers("Data Analyst 2024")
 

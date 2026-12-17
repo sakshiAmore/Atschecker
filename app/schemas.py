@@ -39,6 +39,7 @@ class ResumeQuality(BaseModel):
 
 class AnalysisResult(BaseModel):
     overall_score: int
+    tailored_score: int
     verdict: str
     breakdown: ScoreBreakdown
     matched_keywords: list[KeywordResult]

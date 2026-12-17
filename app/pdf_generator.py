@@ -9,6 +9,8 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import inch, mm
 from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from pypdf import PdfReader
 
 
@@ -16,6 +18,18 @@ ACCENT = HexColor("#236B4C")
 INK = HexColor("#17211D")
 MUTED = HexColor("#5A665F")
 RULE = HexColor("#DCE2DC")
+FONT_DIR = __import__("pathlib").Path(__file__).resolve().parent.parent / "static" / "fonts"
+FONT_REGULAR = FONT_DIR / "Lato-Regular.ttf"
+FONT_BOLD = FONT_DIR / "Lato-Bold.ttf"
+
+if FONT_REGULAR.exists() and FONT_BOLD.exists():
+    pdfmetrics.registerFont(TTFont("Lato", str(FONT_REGULAR)))
+    pdfmetrics.registerFont(TTFont("Lato-Bold", str(FONT_BOLD)))
+    PDF_FONT = "Lato"
+    PDF_FONT_BOLD = "Lato-Bold"
+else:
+    PDF_FONT = "Helvetica"
+    PDF_FONT_BOLD = "Helvetica-Bold"
 
 SECTION_PATTERN = re.compile(
     r"(?i)^(summary|professional summary|profile|objective|experience|"
@@ -45,6 +59,17 @@ def _section_key(title: str) -> str:
 
 
 def _escape_pdf(text: str) -> str:
+    text = (
+        text.replace("\u2022", "-")
+        .replace("\u25a0", "-")
+        .replace("\u25aa", "-")
+        .replace("\u2013", "-")
+        .replace("\u2014", "-")
+        .replace("\u2018", "'")
+        .replace("\u2019", "'")
+        .replace("\u201c", '"')
+        .replace("\u201d", '"')
+    )
     return (
         text.replace("&", "&amp;")
         .replace("<", "&lt;")
@@ -91,7 +116,7 @@ def create_tailored_pdf(text: str) -> bytes:
     name, contact, sections = _split_resume(text)
     final_pdf = b""
 
-    for font_size, leading in ((9.2, 11.4), (8.8, 10.8), (8.3, 10.2), (7.8, 9.5), (7.2, 8.8)):
+    for font_size, leading in ((10.2, 12.2), (10.0, 12.0), (9.6, 11.5), (9.2, 11.0), (8.8, 10.6)):
         buffer = BytesIO()
         document = SimpleDocTemplate(
             buffer,
@@ -104,16 +129,16 @@ def create_tailored_pdf(text: str) -> bytes:
         )
         name_style = ParagraphStyle(
             "ResumeName",
-            fontName="Helvetica-Bold",
-            fontSize=21,
-            leading=23,
+            fontName=PDF_FONT_BOLD,
+            fontSize=16,
+            leading=18,
             alignment=TA_CENTER,
             textColor=INK,
             spaceAfter=3,
         )
         contact_style = ParagraphStyle(
             "ResumeContact",
-            fontName="Helvetica",
+            fontName=PDF_FONT,
             fontSize=8.5,
             leading=10,
             alignment=TA_CENTER,
@@ -122,16 +147,16 @@ def create_tailored_pdf(text: str) -> bytes:
         )
         section_style = ParagraphStyle(
             "ResumeSection",
-            fontName="Helvetica-Bold",
-            fontSize=font_size,
-            leading=leading,
+            fontName=PDF_FONT_BOLD,
+            fontSize=14,
+            leading=16,
             textColor=ACCENT,
             spaceBefore=5,
             spaceAfter=3,
         )
         body_style = ParagraphStyle(
             "ResumeBody",
-            fontName="Helvetica",
+            fontName=PDF_FONT,
             fontSize=font_size,
             leading=leading,
             textColor=INK,
@@ -151,7 +176,7 @@ def create_tailored_pdf(text: str) -> bytes:
         entry_style = ParagraphStyle(
             "ResumeEntry",
             parent=body_style,
-            fontName="Helvetica-Bold",
+            fontName=PDF_FONT_BOLD,
             textColor=INK,
             spaceBefore=5,
             spaceAfter=2,
@@ -159,7 +184,7 @@ def create_tailored_pdf(text: str) -> bytes:
         project_style = ParagraphStyle(
             "ResumeProject",
             parent=body_style,
-            fontName="Helvetica-Bold",
+            fontName=PDF_FONT,
             textColor=INK,
             spaceBefore=6,
             spaceAfter=2,
@@ -187,7 +212,7 @@ def create_tailored_pdf(text: str) -> bytes:
                 escaped = _escape_pdf(line)
                 if line.startswith(("•", "-", "*")):
                     escaped = escaped.lstrip("•-* ").strip()
-                    story.append(Paragraph(f"• {escaped}", bullet_style))
+                    story.append(Paragraph(f"- {escaped}", bullet_style))
                     previous_was_entry = False
                 elif is_experience and DATE_RANGE_PATTERN.search(line):
                     if previous_was_entry:
@@ -203,7 +228,7 @@ def create_tailored_pdf(text: str) -> bytes:
                         and body_lines[line_index + 1].startswith(("•", "-", "*"))
                     )
                 ):
-                    story.append(Paragraph(f"<b>{escaped}</b>", project_style))
+                    story.append(Paragraph(escaped, project_style))
                     previous_was_entry = True
                 elif (is_experience or is_projects) and len(line) <= 180 and re.match(
                     r"^(built|developed|designed|implemented|created|managed|led|"
@@ -212,7 +237,7 @@ def create_tailored_pdf(text: str) -> bytes:
                     line,
                     re.I,
                 ):
-                    story.append(Paragraph(f"• {escaped}", bullet_style))
+                    story.append(Paragraph(f"- {escaped}", bullet_style))
                     previous_was_entry = False
                 elif (
                     is_experience

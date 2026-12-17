@@ -79,6 +79,7 @@ form.addEventListener("submit", async (event) => {
       item.classList.toggle("active", item.textContent === data.quality.label);
     });
     document.querySelector("#analyzed-file").textContent = data.quality.analyzed_file;
+    document.querySelector("#tailored-score").textContent = `${data.tailored_score}%`;
     document.querySelector("#strengths").replaceChildren(
       ...data.quality.strengths.map((item) => {
         const li = document.createElement("li");

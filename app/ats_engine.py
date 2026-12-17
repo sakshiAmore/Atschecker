@@ -448,8 +448,35 @@ def analyze_resume(
     else:
         verdict = "Low match; revise substantially"
 
+    tailored_resume = _build_tailored_resume(resume_text, matched, jd_text)
+
+    tailored_matched, _ = _score_keywords(terms, tailored_resume)
+    tailored_matched_weight = sum(item.importance for item in tailored_matched)
+    tailored_keyword_score = (
+        round(tailored_matched_weight / total_weight * 100) if total_weight else 0
+    )
+    tailored_skill_matches = sum(
+        item.importance
+        for item in skill_terms
+        if item.term in normalize_text(tailored_resume)
+    )
+    tailored_skills_score = (
+        round(tailored_skill_matches / skill_weight * 100)
+        if skill_weight
+        else tailored_keyword_score
+    )
+    tailored_experience_score, _ = _experience_score(tailored_resume, jd_text)
+    tailored_format_score, _ = _format_score(tailored_resume)
+    tailored_score = round(
+        tailored_keyword_score * 0.45
+        + tailored_skills_score * 0.25
+        + tailored_experience_score * 0.15
+        + tailored_format_score * 0.15
+    )
+
     return AnalysisResult(
         overall_score=overall,
+        tailored_score=tailored_score,
         verdict=verdict,
         breakdown=ScoreBreakdown(
             keyword_match=keyword_score,
@@ -460,7 +487,7 @@ def analyze_resume(
         matched_keywords=matched,
         missing_keywords=missing,
         recommendations=recommendations,
-        tailored_resume=_build_tailored_resume(resume_text, matched, jd_text),
+        tailored_resume=tailored_resume,
         quality=ResumeQuality(
             label=quality_label,
             message=quality_message,

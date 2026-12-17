@@ -100,6 +100,7 @@ def test_quality_dashboard_data_is_returned():
     assert result.quality.analyzed_file == "candidate.pdf"
     assert result.quality.strengths
     assert result.quality.words_per_page > 0
+    assert 0 <= result.tailored_score <= 100
 
 
 def test_quality_check_reports_detectable_spelling_and_repetition():

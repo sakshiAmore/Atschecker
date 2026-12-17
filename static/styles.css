@@ -117,6 +117,15 @@ button:disabled { opacity: .6; cursor: wait; }
   border-radius: 7px 7px 0 0;
 }
 .file-name { color: var(--muted); margin: 0; }
+.tailored-score {
+  width: fit-content;
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid #bcd7c7;
+  border-radius: 8px;
+  color: #16452f;
+  background: var(--accent-soft);
+}
 .secondary { background: #eef3ef; color: var(--ink); width: fit-content; }
 .secondary:hover { background: #dce8df; }
 .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }

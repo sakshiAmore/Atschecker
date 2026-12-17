@@ -191,3 +191,39 @@ def test_tailored_pdf_formats_experience_entries():
     assert "Software Engineer" in text
     assert "Built production APIs" in text
 
+
+def test_professional_experience_and_projects_are_separated():
+    document = Document()
+    document.add_paragraph("Jane Doe")
+    document.add_paragraph("jane@example.com")
+    document.add_paragraph("PROFESSIONAL EXPERIENCE")
+    document.add_paragraph("Data Scientist Intern | Unilied Mentor | 2024 - Jul 2024")
+    document.add_paragraph("Analyzed 100K+ records using Python and SQL.")
+    document.add_paragraph("PROJECTS")
+    document.add_paragraph("Customer Churn Analysis | Python, Pandas, Scikit-learn")
+    document.add_paragraph("Built a churn model and deployed a dashboard.")
+    buffer = BytesIO()
+    document.save(buffer)
+
+    response = client.post(
+        "/api/tailored-pdf",
+        data={"job_description": "Python data scientist with SQL experience."},
+        files={
+            "resume": (
+                "resume.docx",
+                buffer.getvalue(),
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+        },
+    )
+
+    assert response.status_code == 200
+    text = "\n".join(
+        page.extract_text() or ""
+        for page in PdfReader(BytesIO(response.content)).pages
+    )
+    assert "PROFESSIONAL EXPERIENCE" in text
+    assert "Data Scientist Intern" in text
+    assert "PROJECTS" in text
+    assert "Customer Churn Analysis" in text
+

@@ -8,7 +8,7 @@ from reportlab.lib.enums import TA_CENTER, TA_LEFT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import inch, mm
-from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate
+from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer
 from pypdf import PdfReader
 
 
@@ -19,8 +19,10 @@ RULE = HexColor("#DCE2DC")
 
 SECTION_PATTERN = re.compile(
     r"(?i)^(summary|professional summary|profile|objective|experience|"
-    r"work experience|employment|education|skills|technical skills|"
-    r"projects|certifications|achievements|hobbies|interests|languages|"
+    r"professional experience|work experience|employment|education|"
+    r"skills|technical skills|projects|professional projects|"
+    r"academic projects|technical projects|certifications|achievements|"
+    r"hobbies|interests|languages|"
     r"awards|volunteer experience|publications|references)\s*:?\s*$"
 )
 CONTACT_PATTERN = re.compile(
@@ -31,6 +33,15 @@ DATE_RANGE_PATTERN = re.compile(
     r"(?:19|20)\d{2}\s*(?:-|–|—|to)\s*(?:(?:19|20)\d{2}|present)",
     re.I,
 )
+ENTRY_TITLE_PATTERN = re.compile(
+    r"(?:\||\b(?:intern|engineer|developer|analyst|associate|manager|"
+    r"lead|consultant|specialist|project)\b)",
+    re.I,
+)
+
+
+def _section_key(title: str) -> str:
+    return re.sub(r"[\s:_-]+", " ", title.lower()).strip()
 
 
 def _escape_pdf(text: str) -> str:
@@ -135,14 +146,23 @@ def create_tailored_pdf(text: str) -> bytes:
             leftIndent=9,
             firstLineIndent=-7,
             bulletIndent=0,
+            spaceAfter=2,
         )
         entry_style = ParagraphStyle(
             "ResumeEntry",
             parent=body_style,
             fontName="Helvetica-Bold",
             textColor=INK,
-            spaceBefore=3,
-            spaceAfter=1,
+            spaceBefore=5,
+            spaceAfter=2,
+        )
+        project_style = ParagraphStyle(
+            "ResumeProject",
+            parent=body_style,
+            fontName="Helvetica-Bold",
+            textColor=INK,
+            spaceBefore=6,
+            spaceAfter=2,
         )
 
         story = []
@@ -155,23 +175,37 @@ def create_tailored_pdf(text: str) -> bytes:
         for section_title, body_lines in sections:
             story.append(Paragraph(_escape_pdf(section_title.upper()), section_style))
             story.append(HRFlowable(width="100%", thickness=0.35, color=RULE, spaceAfter=2))
-            for line in body_lines:
+            section_key = _section_key(section_title)
+            is_experience = section_key in {
+                "experience", "professional experience", "work experience", "employment"
+            }
+            is_projects = section_key in {
+                "projects", "professional projects", "academic projects", "technical projects"
+            }
+            previous_was_entry = False
+            for line_index, line in enumerate(body_lines):
                 escaped = _escape_pdf(line)
                 if line.startswith(("•", "-", "*")):
                     escaped = escaped.lstrip("•-* ").strip()
                     story.append(Paragraph(f"• {escaped}", bullet_style))
-                elif section_title.lower() in {
-                    "experience",
-                    "work experience",
-                    "employment",
-                } and DATE_RANGE_PATTERN.search(line):
+                    previous_was_entry = False
+                elif is_experience and DATE_RANGE_PATTERN.search(line):
+                    if previous_was_entry:
+                        story.append(Spacer(1, 2))
                     story.append(Paragraph(f"<b>{escaped}</b>", entry_style))
-                elif section_title.lower() in {
-                    "experience",
-                    "work experience",
-                    "employment",
-                    "projects",
-                } and len(line) <= 180 and re.match(
+                    previous_was_entry = True
+                elif is_projects and (
+                    "|" in line
+                    or re.search(r"\b(?:github|deployed|live|dashboard|model)\b", line, re.I)
+                    or (
+                        len(line) <= 180
+                        and line_index + 1 < len(body_lines)
+                        and body_lines[line_index + 1].startswith(("•", "-", "*"))
+                    )
+                ):
+                    story.append(Paragraph(f"<b>{escaped}</b>", project_style))
+                    previous_was_entry = True
+                elif (is_experience or is_projects) and len(line) <= 180 and re.match(
                     r"^(built|developed|designed|implemented|created|managed|led|"
                     r"automated|reduced|increased|improved|delivered|launched|"
                     r"collaborated|analyzed|maintained|optimized|trained)",
@@ -179,8 +213,17 @@ def create_tailored_pdf(text: str) -> bytes:
                     re.I,
                 ):
                     story.append(Paragraph(f"• {escaped}", bullet_style))
+                    previous_was_entry = False
+                elif (
+                    is_experience
+                    and ENTRY_TITLE_PATTERN.search(line)
+                    and len(line) <= 180
+                ):
+                    story.append(Paragraph(f"<b>{escaped}</b>", entry_style))
+                    previous_was_entry = True
                 else:
                     story.append(Paragraph(escaped, body_style))
+                    previous_was_entry = False
 
         document.build(story)
         final_pdf = buffer.getvalue()
@@ -244,13 +287,24 @@ def create_tailored_latex(text: str) -> str:
     for section_title, body_lines in sections:
         lines.append(r"\section*{\color{resumeaccent}" + latex_escape(section_title.upper()) + "}")
         lines.append(r"\vspace{-4pt}{\color{resumeline}\rule{\textwidth}{0.35pt}}\vspace{1pt}")
-        section_key = section_title.lower()
+        section_key = _section_key(section_title)
         explicit_bullets = [line for line in body_lines if line.startswith(("•", "-", "*"))]
         plain = [line for line in body_lines if not line.startswith(("•", "-", "*"))]
-        if section_key in {"experience", "work experience", "employment", "projects"}:
-            for line in plain:
+        is_experience = section_key in {
+            "experience", "professional experience", "work experience", "employment"
+        }
+        is_projects = section_key in {
+            "projects", "professional projects", "academic projects", "technical projects"
+        }
+        if is_experience or is_projects:
+            for line_index, line in enumerate(plain):
                 if DATE_RANGE_PATTERN.search(line):
-                    lines.append(r"\vspace{2pt}{\bfseries " + latex_escape(line) + "}")
+                    lines.append(r"\vspace{4pt}{\bfseries " + latex_escape(line) + "}")
+                elif is_projects and (
+                    "|" in line
+                    or re.search(r"\b(?:github|deployed|live|dashboard|model)\b", line, re.I)
+                ):
+                    lines.append(r"\vspace{5pt}{\bfseries " + latex_escape(line) + "}")
                 elif len(line) <= 180 and re.match(
                     r"^(built|developed|designed|implemented|created|managed|led|"
                     r"automated|reduced|increased|improved|delivered|launched|"
@@ -261,7 +315,7 @@ def create_tailored_latex(text: str) -> str:
                     lines.append(r"\begin{itemize}\item " + latex_escape(line) + r"\end{itemize}")
                 else:
                     lines.append(latex_escape(line))
-                lines.append(r"\vspace{1pt}")
+                lines.append(r"\vspace{2pt}")
         else:
             for line in plain:
                 lines.append(latex_escape(line))

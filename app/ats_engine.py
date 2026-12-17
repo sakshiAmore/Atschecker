@@ -55,13 +55,16 @@ COMMON_TYPOS = {
 
 SECTION_PATTERN = re.compile(
     r"(?im)^\s*(summary|professional summary|profile|objective|experience|"
-    r"work experience|employment|education|skills|technical skills|"
-    r"projects|certifications|achievements)\s*:?\s*$"
+    r"professional experience|work experience|employment|education|"
+    r"skills|technical skills|projects|professional projects|"
+    r"academic projects|technical projects|certifications|achievements)\s*:?\s*$"
 )
 ALL_SECTION_PATTERN = re.compile(
     r"(?im)^\s*(summary|professional summary|profile|objective|experience|"
-    r"work experience|employment|education|skills|technical skills|"
-    r"projects|certifications|achievements|hobbies|interests|languages|"
+    r"professional experience|work experience|employment|education|"
+    r"skills|technical skills|projects|professional projects|"
+    r"academic projects|technical projects|certifications|achievements|"
+    r"hobbies|interests|languages|"
     r"awards|volunteer experience|publications|references)\s*:?\s*$"
 )
 EMAIL_PATTERN = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")

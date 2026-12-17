@@ -23,6 +23,14 @@ SECTION_PATTERN = re.compile(
     r"projects|certifications|achievements|hobbies|interests|languages|"
     r"awards|volunteer experience|publications|references)\s*:?\s*$"
 )
+CONTACT_PATTERN = re.compile(
+    r"@|(?:\+?\d[\d\s().-]{7,}\d)|(?:linkedin\.com|github\.com|www\.)",
+    re.I,
+)
+DATE_RANGE_PATTERN = re.compile(
+    r"(?:19|20)\d{2}\s*(?:-|–|—|to)\s*(?:(?:19|20)\d{2}|present)",
+    re.I,
+)
 
 
 def _escape_pdf(text: str) -> str:
@@ -44,7 +52,10 @@ def _split_resume(text: str) -> tuple[str, str, list[tuple[str, list[str]]]]:
     )
     header_lines = lines[:first_section]
     name = header_lines[0] if header_lines else ""
-    contact = " | ".join(header_lines[1:4]) if len(header_lines) > 1 else ""
+    contact_lines = [line for line in header_lines[1:] if CONTACT_PATTERN.search(line)]
+    if not contact_lines:
+        contact_lines = header_lines[1:4]
+    contact = " | ".join(contact_lines[:4])
 
     sections: list[tuple[str, list[str]]] = []
     current_title = ""
@@ -125,6 +136,14 @@ def create_tailored_pdf(text: str) -> bytes:
             firstLineIndent=-7,
             bulletIndent=0,
         )
+        entry_style = ParagraphStyle(
+            "ResumeEntry",
+            parent=body_style,
+            fontName="Helvetica-Bold",
+            textColor=INK,
+            spaceBefore=3,
+            spaceAfter=1,
+        )
 
         story = []
         if name:
@@ -140,6 +159,25 @@ def create_tailored_pdf(text: str) -> bytes:
                 escaped = _escape_pdf(line)
                 if line.startswith(("•", "-", "*")):
                     escaped = escaped.lstrip("•-* ").strip()
+                    story.append(Paragraph(f"• {escaped}", bullet_style))
+                elif section_title.lower() in {
+                    "experience",
+                    "work experience",
+                    "employment",
+                } and DATE_RANGE_PATTERN.search(line):
+                    story.append(Paragraph(f"<b>{escaped}</b>", entry_style))
+                elif section_title.lower() in {
+                    "experience",
+                    "work experience",
+                    "employment",
+                    "projects",
+                } and len(line) <= 180 and re.match(
+                    r"^(built|developed|designed|implemented|created|managed|led|"
+                    r"automated|reduced|increased|improved|delivered|launched|"
+                    r"collaborated|analyzed|maintained|optimized|trained)",
+                    line,
+                    re.I,
+                ):
                     story.append(Paragraph(f"• {escaped}", bullet_style))
                 else:
                     story.append(Paragraph(escaped, body_style))
@@ -206,14 +244,31 @@ def create_tailored_latex(text: str) -> str:
     for section_title, body_lines in sections:
         lines.append(r"\section*{\color{resumeaccent}" + latex_escape(section_title.upper()) + "}")
         lines.append(r"\vspace{-4pt}{\color{resumeline}\rule{\textwidth}{0.35pt}}\vspace{1pt}")
-        bullets = [line for line in body_lines if line.startswith(("•", "-", "*"))]
+        section_key = section_title.lower()
+        explicit_bullets = [line for line in body_lines if line.startswith(("•", "-", "*"))]
         plain = [line for line in body_lines if not line.startswith(("•", "-", "*"))]
-        for line in plain:
-            lines.append(latex_escape(line))
-            lines.append(r"\vspace{1pt}")
-        if bullets:
+        if section_key in {"experience", "work experience", "employment", "projects"}:
+            for line in plain:
+                if DATE_RANGE_PATTERN.search(line):
+                    lines.append(r"\vspace{2pt}{\bfseries " + latex_escape(line) + "}")
+                elif len(line) <= 180 and re.match(
+                    r"^(built|developed|designed|implemented|created|managed|led|"
+                    r"automated|reduced|increased|improved|delivered|launched|"
+                    r"collaborated|analyzed|maintained|optimized|trained)",
+                    line,
+                    re.I,
+                ):
+                    lines.append(r"\begin{itemize}\item " + latex_escape(line) + r"\end{itemize}")
+                else:
+                    lines.append(latex_escape(line))
+                lines.append(r"\vspace{1pt}")
+        else:
+            for line in plain:
+                lines.append(latex_escape(line))
+                lines.append(r"\vspace{1pt}")
+        if explicit_bullets:
             lines.append(r"\begin{itemize}")
-            for line in bullets:
+            for line in explicit_bullets:
                 cleaned = re.sub(r"^[•*-]\s*", "", line).strip()
                 lines.append(r"\item " + latex_escape(cleaned))
             lines.append(r"\end{itemize}")

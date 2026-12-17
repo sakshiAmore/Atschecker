@@ -159,3 +159,35 @@ def test_tailored_latex_download_matches_resume_structure():
     assert "SKILLS" in latex
     assert "EXPERIENCE" in latex
 
+
+def test_tailored_pdf_formats_experience_entries():
+    document = Document()
+    document.add_paragraph("Jane Doe")
+    document.add_paragraph("jane@example.com")
+    document.add_paragraph("Experience")
+    document.add_paragraph("Software Engineer | Acme | 2023-Present")
+    document.add_paragraph("Built production APIs used by 10,000 customers.")
+    buffer = BytesIO()
+    document.save(buffer)
+
+    response = client.post(
+        "/api/tailored-pdf",
+        data={"job_description": "Python developer with API experience."},
+        files={
+            "resume": (
+                "resume.docx",
+                buffer.getvalue(),
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+        },
+    )
+
+    assert response.status_code == 200
+    assert len(PdfReader(BytesIO(response.content)).pages) == 1
+    text = "\n".join(
+        page.extract_text() or ""
+        for page in PdfReader(BytesIO(response.content)).pages
+    )
+    assert "Software Engineer" in text
+    assert "Built production APIs" in text
+

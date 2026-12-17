@@ -146,6 +146,38 @@ document.querySelector("#download-pdf").addEventListener("click", async () => {
   }
 });
 
+document.querySelector("#download-latex").addEventListener("click", async () => {
+  const button = document.querySelector("#download-latex");
+  button.disabled = true;
+  button.textContent = "Preparing...";
+  status.textContent = "";
+  try {
+    const response = await fetch("/api/tailored-latex", {
+      method: "POST",
+      body: new FormData(form),
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.detail || "LaTeX generation failed.");
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${document.querySelector("#resume").files[0].name.replace(/\.[^.]+$/, "")}-tailored.tex`;
+    link.style.display = "none";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Download LaTeX";
+  }
+});
+
 document.querySelector("#analyze-another").addEventListener("click", () => {
   form.reset();
   results.hidden = true;

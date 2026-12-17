@@ -127,3 +127,35 @@ def test_pdf_keeps_existing_resume_content():
     extracted = "\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(response.content)).pages)
     assert "Photography and hiking" in extracted
 
+
+def test_tailored_latex_download_matches_resume_structure():
+    document = Document()
+    document.add_paragraph("Jane Doe")
+    document.add_paragraph("jane@example.com")
+    document.add_paragraph("Skills")
+    document.add_paragraph("Python, SQL")
+    document.add_paragraph("Experience")
+    document.add_paragraph("Built Python APIs")
+    buffer = BytesIO()
+    document.save(buffer)
+
+    response = client.post(
+        "/api/tailored-latex",
+        data={"job_description": "Python developer with SQL experience."},
+        files={
+            "resume": (
+                "resume.docx",
+                buffer.getvalue(),
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+        },
+    )
+
+    assert response.status_code == 200
+    latex = response.text
+    assert r"\documentclass" in latex
+    assert r"\begin{document}" in latex
+    assert "Jane Doe" in latex
+    assert "SKILLS" in latex
+    assert "EXPERIENCE" in latex
+

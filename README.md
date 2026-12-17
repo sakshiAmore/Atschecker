@@ -10,6 +10,8 @@ A local-first ATS resume scorer and rule-based tailoring assistant. It compares 
 - A tailored draft that only promotes keywords already in the resume
 - Updates the existing resume without removing its sections or content
 - A downloadable, locally generated tailored PDF
+- A matching downloadable LaTeX source file for the tailored resume
+- A structured resume design with matching PDF and LaTeX section styling
 - One-page PDF output with compact, role-relevant content
 - A relocation statement for Mumbai/Navi Mumbai roles when the resume location is elsewhere
 - Explicit "verify before adding" guidance for missing terms
